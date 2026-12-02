@@ -15,6 +15,11 @@ updates:
     ignore:
       # Local shim (tools/buffer-equal-constant-time) — not on the registry.
       - dependency-name: buffer-equal-constant-time
+      # Tailwind 4 is a separate migration (new config format); tailwind-merge 3 needs it.
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
+      - dependency-name: tailwind-merge
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

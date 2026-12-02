@@ -17,7 +17,7 @@ Live: https://trackmylogs.netlify.app
 
 ## Getting started
 
-Requires Node 22.13+.
+Requires Node 22.13+ and npm 11 (`npm install -g npm@11` if `npm -v` shows 10).
 
 ```bash
 npm install
