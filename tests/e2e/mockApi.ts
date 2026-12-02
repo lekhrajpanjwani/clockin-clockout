@@ -3,6 +3,8 @@ import type { AttendanceRecord, AttendanceSession, AuditEntry } from "../../src/
 import type { RegularizeInput } from "../../src/lib/shared/schemas/attendance";
 import { computeDayTotals, validateCorrection } from "../../src/lib/shared/aggregate/day";
 import { computeReport, groupByWeek, sumWorkedMinutes } from "../../src/lib/shared/aggregate/attendance";
+import { computeSalaryYear, monthOf } from "../../src/lib/shared/salary/calc";
+import type { LeaveOverride, SalaryBonus, SalaryRevision } from "../../src/lib/shared/types/salary";
 import {
   datePrefixToRange,
   firstDayOfMonth,
@@ -51,6 +53,10 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
   const sessions = new Map<string, AttendanceSession[]>();
   let seq = 0;
   const audit: AuditEntry[] = [];
+  // Salary (docs/07-salary-plan.md)
+  const revisions: SalaryRevision[] = [];
+  const bonuses: SalaryBonus[] = [];
+  const overrides = new Map<string, LeaveOverride>();
   const blankDay = (date: string): AttendanceRecord => ({
     id: `r-${records.length + 1}-${date}`,
     workDate: date,
@@ -325,6 +331,93 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
           totalItems: items.length,
           totalPages: Math.max(1, Math.ceil(items.length / pageSize)),
         });
+      }
+
+      if (path === "/api/salary" && req.method() === "GET") {
+        const year = Number(q.get("year"));
+        const attendanceLeave: Record<string, number> = {};
+        for (const r of records) {
+          if (!r.leaveKind || !r.workDate.startsWith(String(year))) continue;
+          const m = monthOf(r.workDate);
+          attendanceLeave[m] = (attendanceLeave[m] ?? 0) + (r.leaveKind === "half" ? 0.5 : 1);
+        }
+        return json(
+          route,
+          computeSalaryYear({
+            year,
+            todayIso: today(),
+            revisions,
+            bonuses,
+            overrides: [...overrides.values()],
+            attendanceLeave,
+          }),
+        );
+      }
+
+      const salaryMatch = /^\/api\/salary\/(revisions|bonuses|leave)(?:\/([^/]+))?$/.exec(path);
+      if (salaryMatch) {
+        const [, kind, key] = salaryMatch;
+        const body = JSON.parse(req.postData() || "{}") as Record<string, unknown>;
+        const method = req.method();
+        if (kind === "revisions") {
+          const effectiveMonth = String(body.effectiveMonth);
+          const monthlyAmount = Number(body.monthlyAmount);
+          if (method === "DELETE")
+            revisions.splice(
+              revisions.findIndex((r) => r.id === key),
+              1,
+            );
+          else if (revisions.some((r) => r.effectiveMonth === effectiveMonth && r.id !== key))
+            return err(
+              "SALARY_MONTH_TAKEN",
+              "There is already a salary starting that month. Edit it instead.",
+            );
+          else if (key)
+            Object.assign(
+              revisions.find((r) => r.id === key)!,
+              { effectiveMonth, monthlyAmount },
+            );
+          else
+            revisions.push({
+              id: `00000000-0000-0000-0000-${String(++seq).padStart(12, "0")}`,
+              effectiveMonth,
+              monthlyAmount,
+              note: (body.note as string) ?? null,
+            });
+          return json(route, {}, method === "POST" ? 201 : 200);
+        }
+        if (kind === "bonuses") {
+          if (method === "DELETE")
+            bonuses.splice(
+              bonuses.findIndex((b) => b.id === key),
+              1,
+            );
+          else if (key)
+            Object.assign(
+              bonuses.find((b) => b.id === key)!,
+              {
+                month: body.month,
+                amount: Number(body.amount),
+                note: body.note,
+              },
+            );
+          else
+            bonuses.push({
+              id: `00000000-0000-0000-0001-${String(++seq).padStart(12, "0")}`,
+              month: String(body.month),
+              amount: Number(body.amount),
+              note: String(body.note),
+            });
+          return json(route, {}, method === "POST" ? 201 : 200);
+        }
+        if (method === "DELETE") overrides.delete(key!);
+        else
+          overrides.set(key!, {
+            month: key!,
+            leaveDays: Number(body.leaveDays),
+            note: (body.note as string) ?? null,
+          });
+        return json(route, {});
       }
 
       return json(route, { error: { code: "NOT_FOUND", message: path } }, 404);

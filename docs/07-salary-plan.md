@@ -1,6 +1,6 @@
 # Salary — monthly salary, yearly revision, bonus, unpaid leave
 
-Status: **planned — frozen 2026-12-03** (branch `feat/salary`)
+Status: **implemented** on branch `feat/salary` (plan frozen 2026-12-03)
 
 Scope agreed:
 

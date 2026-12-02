@@ -226,3 +226,74 @@ test("add a half day to a day that already has work, then cancel it and keep the
   await expect(page.getByText("Half-day leave", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "4h 00m" })).toBeVisible();
 });
+
+test("salary: record the monthly salary, enter leave for an untracked month, add a bonus", async ({
+  page,
+}) => {
+  const year = today().slice(0, 4);
+  await mockApi(page);
+  await page.goto("/salary");
+  await expect(page.getByRole("heading", { name: "Salary", exact: true })).toBeVisible();
+
+  // Empty state → record ₹27,500 from January.
+  await page.getByRole("button", { name: "Record monthly salary" }).click();
+  let dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("From month")).toHaveValue(`${year}-01`);
+  await dialog.getByLabel("Monthly salary (₹)").fill("27500");
+  await dialog.getByRole("button", { name: "Save salary" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Amounts are hidden until asked for.
+  await expect(page.getByText("₹27,500").first()).toBeHidden();
+  await page.getByRole("button", { name: "Show amounts" }).click();
+  await expect(page.getByText("₹27,500").first()).toBeVisible();
+
+  // January wasn't tracked in the app: enter 4 leave days → 27,500 ÷ 31 × 27 = ₹23,952.
+  await page.getByRole("button", { name: /^Leave days for January/ }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Leave days").fill("4");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const jan = page.getByRole("row", { name: /^Jan/ });
+  await expect(jan.getByText("entered")).toBeVisible();
+  await expect(jan.getByText("₹23,952").last()).toBeVisible(); // Total pay (Salary is hidden on phones)
+
+  // Bonus in January: total = 23,952 + 30,000.
+  await page.getByRole("button", { name: "Add bonus" }).first().click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Month").fill(`${year}-01`);
+  await dialog.getByLabel("Amount (₹)").fill("30000");
+  await dialog.getByLabel("What for").fill("Diwali bonus");
+  await dialog.getByRole("button", { name: "Save bonus" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(jan.getByText("₹53,952")).toBeVisible();
+  await expect(page.getByText("Diwali bonus")).toBeVisible();
+});
+
+test("salary: leave marked in the app is deducted automatically", async ({ page }) => {
+  const day = today();
+  await mockApi(page, [
+    {
+      ...completed(day, 0),
+      status: "leave",
+      leaveKind: "half",
+      leaveReason: "Errand",
+      clockIn: null,
+      clockOut: null,
+    },
+  ]);
+  await page.goto("/salary");
+  await page.getByRole("button", { name: "Record monthly salary" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Monthly salary (₹)").fill("30000");
+  await dialog.getByRole("button", { name: "Save salary" }).click();
+  await expect(dialog).toBeHidden();
+
+  const thisMonth = page.getByRole("row", {
+    name: new RegExp(
+      `^${new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}`,
+    ),
+  });
+  await expect(thisMonth.getByText("from attendance")).toBeVisible();
+  await expect(thisMonth.getByRole("button", { name: /Leave days for .*: 0\.5/ })).toBeVisible();
+});

@@ -12,6 +12,7 @@ export function useMarkLeave() {
     onSuccess: (_data, { kind }) => {
       toast.success(kind === "half" ? "Half-day leave marked." : "Leave marked.");
       queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["salary"] }); // leave is unpaid
     },
   });
 }
@@ -23,6 +24,7 @@ export function useCancelLeave() {
     onSuccess: () => {
       toast.success("Leave cancelled.");
       queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["salary"] }); // leave is unpaid
     },
     onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not cancel the leave."),
   });

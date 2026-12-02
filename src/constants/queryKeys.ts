@@ -8,4 +8,5 @@ export const QUERY_KEYS = {
   report: (year: number, month?: number) => ["attendance", "report", year, month ?? "all"] as const,
   day: (date: string) => ["attendance", "day", date] as const,
   dayAudit: (date: string) => ["attendance", "day", date, "audit"] as const,
+  salary: (year: number) => ["salary", year] as const,
 };

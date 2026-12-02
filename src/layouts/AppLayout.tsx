@@ -1,5 +1,12 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { BarChart3, CalendarDays, History, LayoutDashboard, type LucideIcon } from "lucide-react";
+import {
+  BarChart3,
+  CalendarDays,
+  History,
+  IndianRupee,
+  LayoutDashboard,
+  type LucideIcon,
+} from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
 import { NetworkErrorBanner } from "../components/feedback/NetworkErrorBanner";
 import { ThemeToggle } from "../features/settings/components/ThemeToggle";
@@ -12,6 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   [ROUTES.monthlyLogs]: CalendarDays,
   [ROUTES.history]: History,
   [ROUTES.reports]: BarChart3,
+  [ROUTES.salary]: IndianRupee,
 };
 
 /** Short labels for the phone tab bar. */
@@ -20,6 +28,7 @@ const SHORT: Record<string, string> = {
   [ROUTES.monthlyLogs]: "Month",
   [ROUTES.history]: "History",
   [ROUTES.reports]: "Reports",
+  [ROUTES.salary]: "Salary",
 };
 
 /** Desktop: a slim icon rail with hover labels. Phone: a top bar plus a
@@ -88,7 +97,7 @@ export function AppLayout() {
       {/* Phone tab bar */}
       <nav
         aria-label="Main"
-        className="bg-card/90 fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border px-2 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur md:hidden"
+        className="bg-card/90 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border px-2 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur md:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.to] ?? LayoutDashboard;

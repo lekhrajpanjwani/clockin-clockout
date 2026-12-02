@@ -1,7 +1,7 @@
 import { errorResponse } from "./http";
 
 /**
- * Business-rule errors raised by the att_* database functions
+ * Business-rule errors raised by the att_* and sal_* database functions
  * (`att_raise(code, message)` → Postgres error with message = code,
  * detail = human text) and how the API reports them.
  */
@@ -31,6 +31,14 @@ const STATUS_BY_CODE: Record<string, number> = {
   LEAVE_DATE_IN_PAST: 400,
   LEAVE_DATE_TOO_FAR: 400,
   INVALID_LEAVE_KIND: 400,
+  // salary (sal_* functions, migration 0005)
+  INVALID_MONTH: 400,
+  INVALID_AMOUNT: 400,
+  INVALID_LEAVE_DAYS: 400,
+  NOTE_REQUIRED: 400,
+  NOTE_TOO_LONG: 400,
+  SALARY_MONTH_TAKEN: 409,
+  NOT_FOUND: 404,
 };
 
 interface PostgrestLikeError {
