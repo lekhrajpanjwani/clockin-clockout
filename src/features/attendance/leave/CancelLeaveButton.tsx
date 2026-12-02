@@ -5,12 +5,14 @@ import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
 import { useCancelLeave } from "../hooks/useLeave";
 import { parseIsoDate } from "../../../lib/shared/time/attendance";
 
-/** "Cancel leave" with a confirmation step. */
+/** "Cancel leave" with a confirmation step. `keepsWork`: a half day that also
+ * has work — cancelling removes only the leave. */
 export function CancelLeaveButton({
   date,
   compact,
+  keepsWork,
   ...props
-}: { date: string; compact?: boolean } & ButtonProps) {
+}: { date: string; compact?: boolean; keepsWork?: boolean } & ButtonProps) {
   const [open, setOpen] = useState(false);
   const cancel = useCancelLeave();
   const label = parseIsoDate(date).toLocaleDateString(undefined, {
@@ -30,7 +32,11 @@ export function CancelLeaveButton({
         open={open}
         onOpenChange={setOpen}
         title="Cancel this leave?"
-        description={`${label} will be a normal day again. The change is kept in the day's history.`}
+        description={
+          keepsWork
+            ? `The half-day leave on ${label} is removed; the hours you worked stay. The change is kept in the day's history.`
+            : `${label} will be a normal day again. The change is kept in the day's history.`
+        }
         confirmLabel="Cancel leave"
         cancelLabel="Keep leave"
         confirming={cancel.isPending}

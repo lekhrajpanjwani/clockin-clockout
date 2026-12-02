@@ -45,6 +45,7 @@ export interface Snapshot {
     worked_minutes: number | null;
     break_minutes: number;
     leave_reason: string | null;
+    leave_kind: "full" | "half" | null;
     auto_closed: boolean;
     needs_review: boolean;
     timezone: string;

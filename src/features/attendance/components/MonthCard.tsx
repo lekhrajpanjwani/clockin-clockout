@@ -1,6 +1,7 @@
 import { Card } from "../../../components/ui/card";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useMonthly } from "../hooks/useMonthly";
+import { formatLeaveDays, sumLeaveDays } from "../../../lib/shared/aggregate/attendance";
 import { formatMinutesAsHours } from "../../../lib/shared/time/attendance";
 
 function Cell({ label, value, loading }: { label: string; value: string; loading: boolean }) {
@@ -21,7 +22,7 @@ export function MonthCard({ year, month }: { year: number; month: number }) {
   const days = data?.days ?? [];
   const completed = days.filter((d) => d.status === "completed");
   const avg = completed.length ? Math.round((data?.monthlyTotalMinutes ?? 0) / completed.length) : 0;
-  const leave = days.filter((d) => d.status === "leave").length;
+  const leave = sumLeaveDays(days);
   const breaks = days.reduce((s, d) => s + (d.breakMinutes ?? 0), 0);
 
   return (
@@ -33,7 +34,7 @@ export function MonthCard({ year, month }: { year: number; month: number }) {
       />
       <Cell label="Avg / day" value={formatMinutesAsHours(avg)} loading={isLoading} />
       <Cell label="Breaks" value={formatMinutesAsHours(breaks)} loading={isLoading} />
-      <Cell label="Leave" value={`${leave} day${leave === 1 ? "" : "s"}`} loading={isLoading} />
+      <Cell label="Leave" value={formatLeaveDays(leave)} loading={isLoading} />
     </Card>
   );
 }

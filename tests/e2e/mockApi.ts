@@ -60,6 +60,7 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
     workedMinutes: 0,
     breakMinutes: 0,
     status: "working",
+    leaveKind: null,
     leaveReason: null,
     autoClosed: false,
     needsReview: false,
@@ -108,7 +109,7 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
       if (path === "/api/clock-in" && req.method() === "POST") {
         if (active()) return err("ALREADY_CLOCKED_IN", "You are already clocked in. Clock out first.");
         let rec = records.find((r) => r.workDate === today());
-        if (rec?.status === "leave") return err("ON_LEAVE", "This day is marked as leave.");
+        if (rec?.leaveKind === "full") return err("ON_LEAVE", "This day is marked as leave.");
         if (!rec) {
           rec = {
             id: `r-${records.length + 1}`,
@@ -119,6 +120,7 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
             workedMinutes: 0,
             breakMinutes: 0,
             status: "working",
+            leaveKind: null,
             leaveReason: null,
             autoClosed: false,
             needsReview: false,
@@ -169,16 +171,26 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
       }
 
       if (path === "/api/leave" && req.method() === "POST") {
-        const body = JSON.parse(req.postData() ?? "{}") as { date: string; reason: string };
-        if (body.date < today())
+        const body = JSON.parse(req.postData() ?? "{}") as {
+          date: string;
+          reason: string;
+          kind?: "full" | "half";
+        };
+        const kind = body.kind ?? "full";
+        if (kind === "full" && body.date < today())
           return err("LEAVE_DATE_IN_PAST", "Leave can be marked for today or a future date.", 400);
         const existing = records.find((r) => r.workDate === body.date);
-        if (existing?.status === "leave")
-          return err("ALREADY_ON_LEAVE", "This day is already marked as leave.");
-        if (existing) return err("DAY_HAS_ATTENDANCE", "You already have attendance on this day.");
+        if (existing?.leaveKind) return err("ALREADY_ON_LEAVE", "This day is already marked as leave.");
+        if (existing && kind === "full")
+          return err("DAY_HAS_ATTENDANCE", "You already have attendance on this day.");
+        if (existing) {
+          Object.assign(existing, { leaveKind: "half", leaveReason: body.reason.trim() });
+          return json(route, detail(existing), 201);
+        }
         const rec: AttendanceRecord = {
           ...blankDay(body.date),
           status: "leave",
+          leaveKind: kind,
           leaveReason: body.reason.trim(),
         };
         records.push(rec);
@@ -188,9 +200,10 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
 
       const leaveMatch = /^\/api\/leave\/(\d{4}-\d{2}-\d{2})$/.exec(path);
       if (leaveMatch && req.method() === "DELETE") {
-        const rec = records.find((r) => r.workDate === leaveMatch[1] && r.status === "leave");
+        const rec = records.find((r) => r.workDate === leaveMatch[1] && r.leaveKind);
         if (!rec) return err("NOT_ON_LEAVE", "This day is not marked as leave.");
-        records.splice(records.indexOf(rec), 1);
+        if (rec.status === "leave") records.splice(records.indexOf(rec), 1);
+        else Object.assign(rec, { leaveKind: null, leaveReason: null });
         return json(route, { cancelled: leaveMatch[1] });
       }
 
@@ -290,7 +303,8 @@ export async function mockApi(page: Page, seed: AttendanceRecord[] = []) {
       if (path === "/api/attendance") {
         let items = [...records];
         const status = q.get("status");
-        if (status) items = items.filter((r) => r.status === status);
+        if (status === "leave") items = items.filter((r) => r.leaveKind != null);
+        else if (status) items = items.filter((r) => r.status === status);
         if (q.get("needsReview") === "true") items = items.filter((r) => r.needsReview);
         const range = q.get("search") ? datePrefixToRange(q.get("search") ?? "") : null;
         if (range) items = items.filter((r) => r.workDate >= range.dateFrom && r.workDate <= range.dateTo);
@@ -332,6 +346,7 @@ export function completed(workDate: string, minutes: number, id = workDate): Att
     workedMinutes: minutes,
     breakMinutes: 0,
     status: "completed",
+    leaveKind: null,
     leaveReason: null,
     autoClosed: false,
     needsReview: false,

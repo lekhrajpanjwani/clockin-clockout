@@ -26,7 +26,7 @@ export function WeekCard({ todayIso }: { todayIso: string }) {
       label,
       date,
       minutes: r?.workedMinutes ?? 0,
-      leave: r?.status === "leave",
+      leave: r?.leaveKind ?? null,
       today: date === todayIso,
     };
   });
@@ -55,11 +55,16 @@ export function WeekCard({ todayIso }: { todayIso: string }) {
         {days.map((d) => (
           <div key={d.date} className="flex h-full flex-col items-center justify-end gap-1.5">
             <div
-              title={`${d.label}: ${d.leave ? "leave" : formatMinutesAsHours(d.minutes)}`}
+              title={`${d.label}: ${[
+                d.minutes || !d.leave ? formatMinutesAsHours(d.minutes) : "",
+                d.leave === "half" ? "half-day leave" : d.leave === "full" ? "leave" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}`}
               className={cn(
                 "w-full max-w-[22px] rounded-[6px]",
                 // Same meaning as everywhere else: teal = worked, brass = leave.
-                d.leave ? "bg-primary" : d.minutes ? "bg-status-live-fill" : "bg-track",
+                d.minutes ? "bg-status-live-fill" : d.leave ? "bg-primary" : "bg-track",
               )}
               style={{ height: `${Math.max(4, (d.minutes / max) * 64)}px` }}
             />

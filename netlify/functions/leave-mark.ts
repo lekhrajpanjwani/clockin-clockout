@@ -9,8 +9,10 @@ import { DbError, dbErrorResponse } from "./_shared/dbErrors";
 import { markLeaveSchema } from "../../src/lib/shared/schemas/attendance";
 import { fromDaySnapshot } from "../../src/lib/shared/mappers/attendance";
 
-/** POST /api/leave — { date, timezone, reason }. Today or a future date (≤ 1 year),
- * full day, not on a day that already has attendance. Returns the leave day. */
+/** POST /api/leave — { date, timezone, reason, kind? }.
+ * kind "full" (default): today or a future date (≤ 1 year), not on a day with attendance.
+ * kind "half": also on a day that already has work, and up to 30 days back.
+ * Returns the day. */
 export default async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return methodNotAllowed("POST");
 
@@ -26,10 +28,10 @@ export default async (req: Request): Promise<Response> => {
 
   const parsed = await parseJsonBody(req, markLeaveSchema);
   if (!parsed.ok) return errorResponse("VALIDATION_ERROR", "Invalid leave request.", 400, parsed.issues);
-  const { date, timezone, reason } = parsed.data;
+  const { date, timezone, reason, kind } = parsed.data;
 
   try {
-    const snapshot = await rpcMarkLeave(getAdminClient(), userId, date, timezone, reason);
+    const snapshot = await rpcMarkLeave(getAdminClient(), userId, date, timezone, reason, kind);
     return jsonResponse(fromDaySnapshot(snapshot), 201);
   } catch (err) {
     const mapped = err instanceof DbError ? dbErrorResponse(err.pg) : null;

@@ -33,6 +33,8 @@ const regularize = (date: string, sessions: unknown, reason: string | null, now:
   ]);
 const markLeave = (date: string, reason: string, now: string, user = USER_A) =>
   call(db, "public.att_mark_leave($1, $2, $3, $4, $5)", [user, date, IST, reason, now]);
+const markHalfDay = (date: string, reason: string, now: string, user = USER_A) =>
+  call(db, "public.att_mark_leave($1, $2, $3, $4, $5, $6)", [user, date, IST, reason, now, "half"]);
 const cancelLeave = (date: string, now: string, user = USER_A) =>
   call(db, "public.att_cancel_leave($1, $2, $3, $4)", [user, date, null, now]);
 
@@ -329,6 +331,113 @@ describe("leave", () => {
     );
     expect(code).toBe("DAY_IS_LEAVE");
   });
+
+  it("existing and default leave is a full day", async () => {
+    const s = await markLeave("2026-11-25", "Sick", NOW);
+    expect(s.day.leave_kind).toBe("full");
+    expect(
+      await errorCode(
+        call(db, "public.att_mark_leave($1, $2, $3, $4, $5, $6)", [
+          USER_A,
+          "2026-11-26",
+          IST,
+          "Trip",
+          NOW,
+          "quarter",
+        ]),
+      ),
+    ).toBe("INVALID_LEAVE_KIND");
+  });
+});
+
+describe("half-day leave", () => {
+  const NOW = ist("2026-11-25 08:00");
+
+  it("a planned half day is a leave day until you clock in, then a normal work day", async () => {
+    const planned = await markHalfDay("2026-11-25", "Doctor visit", NOW);
+    expect(planned.day).toMatchObject({ status: "leave", leave_kind: "half", leave_reason: "Doctor visit" });
+
+    await clockIn(ist("2026-11-25 13:00"));
+    const done = await clockOut(ist("2026-11-25 17:30"));
+    expect(done.day).toMatchObject({
+      status: "completed",
+      worked_minutes: 270,
+      leave_kind: "half",
+      leave_reason: "Doctor visit",
+    });
+  });
+
+  it("can be added to a day that already has work, including a past day", async () => {
+    await clockIn(ist("2026-11-20 09:00"));
+    await clockOut(ist("2026-11-20 13:00"));
+    const s = await markHalfDay("2026-11-20", "Left early", NOW);
+    expect(s.day).toMatchObject({ status: "completed", worked_minutes: 240, leave_kind: "half" });
+    expect(s.sessions).toHaveLength(1);
+    const last = (await audit()).at(-1)!;
+    expect(last.action).toBe("leave_mark");
+    expect(last.before).not.toBeNull();
+
+    expect(await errorCode(markHalfDay("2026-10-20", "Too old", NOW))).toBe("OUTSIDE_CORRECTION_WINDOW");
+    expect(await errorCode(markHalfDay("2026-11-20", "Again", NOW))).toBe("ALREADY_ON_LEAVE");
+    expect(await errorCode(markLeave("2026-11-20", "Full", NOW))).toBe("LEAVE_DATE_IN_PAST");
+  });
+
+  it("works with breaks and an open session", async () => {
+    await clockIn(ist("2026-11-25 09:00"));
+    await breakStart(ist("2026-11-25 10:00"));
+    const s = await markHalfDay("2026-11-25", "Half day", NOW);
+    expect(s.day).toMatchObject({ status: "on_break", leave_kind: "half" });
+    await breakEnd(ist("2026-11-25 10:30"));
+    const out = await clockOut(ist("2026-11-25 12:30"));
+    expect(out.day).toMatchObject({ status: "completed", worked_minutes: 180, break_minutes: 30 });
+  });
+
+  it("cancelling keeps the work; on a leave-only half day it removes the day", async () => {
+    await clockIn(ist("2026-11-20 09:00"));
+    await clockOut(ist("2026-11-20 13:00"));
+    await markHalfDay("2026-11-20", "Left early", NOW);
+    await cancelLeave("2026-11-20", NOW);
+    const kept = await db.query<{ status: string; leave_kind: string | null; worked_minutes: number }>(
+      "select status, leave_kind, worked_minutes from public.attendance where work_date = '2026-11-20'",
+    );
+    expect(kept.rows).toEqual([{ status: "completed", leave_kind: null, worked_minutes: 240 }]);
+    expect((await audit()).at(-1)!.after).not.toBeNull();
+
+    await markHalfDay("2026-11-27", "Errand", NOW);
+    await cancelLeave("2026-11-27", NOW);
+    expect(
+      (await db.query("select 1 from public.attendance where work_date = '2026-11-27'")).rows,
+    ).toHaveLength(0);
+  });
+
+  it("can be corrected; removing all sessions keeps the half-day leave", async () => {
+    await markHalfDay("2026-11-24", "Doctor visit", NOW);
+    const fixed = await regularize(
+      "2026-11-24",
+      [{ clock_in: ist("2026-11-24 14:00"), clock_out: ist("2026-11-24 18:00") }],
+      "Forgot to clock in",
+      NOW,
+    );
+    expect(fixed!.day).toMatchObject({ status: "completed", worked_minutes: 240, leave_kind: "half" });
+
+    const emptied = await regularize("2026-11-24", [], "Did not work after all", NOW);
+    expect(emptied!.day).toMatchObject({
+      status: "leave",
+      leave_kind: "half",
+      worked_minutes: 0,
+      clock_in: null,
+    });
+  });
+
+  it("only a half day may carry leave alongside work (table constraint)", async () => {
+    await clockIn(ist("2026-11-20 09:00"));
+    await clockOut(ist("2026-11-20 13:00"));
+    await expect(
+      db.query(
+        "update public.attendance set leave_kind = 'full', leave_reason = 'x' where work_date = '2026-11-20'",
+      ),
+    ).rejects.toThrow(/attendance_leave_consistency/);
+  });
 });
 
 describe("security", () => {
@@ -362,6 +471,7 @@ describe("security", () => {
     for (const sql of [
       `select public.att_clock_in('${USER_B}', 'UTC')`,
       `select public.att_auto_close()`,
+      `select public.att_mark_leave('${USER_B}', current_date, 'UTC', 'x reason', now(), 'half')`,
       `select public.check_rate_limit('x', 1, 1)`,
     ]) {
       expect(await errorCode(asUser("authenticated", USER_A, () => db.query(sql)))).toMatch(

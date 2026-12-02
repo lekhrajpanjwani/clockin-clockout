@@ -47,7 +47,7 @@ export function CorrectionDialog({ date, open, onOpenChange }: CorrectionDialogP
   const blocked =
     status === "working" || status === "on_break"
       ? "This day has an open session. Clock out first, then correct it."
-      : status === "leave"
+      : status === "leave" && data?.day?.leaveKind !== "half"
         ? "This day is marked as leave. Cancel the leave before adding times."
         : null;
 

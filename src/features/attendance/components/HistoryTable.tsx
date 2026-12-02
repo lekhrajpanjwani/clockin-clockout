@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { AttendanceRecord } from "../../../lib/shared/types/attendance";
 import { formatMinutesAsHours, localTimeString, parseIsoDate } from "../../../lib/shared/time/attendance";
 import { StatusBadge } from "./StatusBadge";
+import { dayBadge, hasHalfDayTag } from "./dayBadge";
 import { ReviewBadge } from "./ReviewBadge";
 import { DayActions } from "../correction/DayActions";
 
@@ -88,10 +89,10 @@ export function HistoryTable({ items, sortBy, sortDir, onSort, todayIso }: Histo
                   timeZone: "UTC",
                 })}
               </td>
-              <td className="px-4 py-2.5 tabular-nums">
+              <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">
                 {r.clockIn ? localTimeString(new Date(r.clockIn), r.timezone) : "—"}
               </td>
-              <td className="px-4 py-2.5 tabular-nums">
+              <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">
                 {r.clockOut ? localTimeString(new Date(r.clockOut), r.timezone) : "—"}
               </td>
               <td className="px-4 py-2.5 text-right tabular-nums">
@@ -100,7 +101,8 @@ export function HistoryTable({ items, sortBy, sortDir, onSort, todayIso }: Histo
               <td className="hidden px-4 py-2.5 text-xs text-muted-foreground md:table-cell">{r.timezone}</td>
               <td className="px-4 py-2.5">
                 <span className="inline-flex flex-wrap items-center gap-1.5">
-                  <StatusBadge status={r.status} />
+                  <StatusBadge status={dayBadge(r)} />
+                  {hasHalfDayTag(r) && <StatusBadge status="half_leave" />}
                   {r.needsReview && <ReviewBadge />}
                   {r.leaveReason && (
                     <span

@@ -30,6 +30,7 @@ export function toAttendanceRecord(
     workedMinutes: row.worked_minutes,
     breakMinutes: row.break_minutes ?? 0,
     status: row.status,
+    leaveKind: row.leave_kind ?? (row.status === "leave" ? "full" : null),
     leaveReason: row.leave_reason ?? null,
     autoClosed: row.auto_closed ?? false,
     needsReview: row.needs_review ?? false,

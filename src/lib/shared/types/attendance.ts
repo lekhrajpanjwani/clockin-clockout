@@ -1,5 +1,8 @@
 export type AttendanceStatus = "working" | "on_break" | "completed" | "leave";
 
+/** null = no leave; full = whole day off; half = half day off (the day may also have work). */
+export type LeaveKind = "full" | "half";
+
 /**
  * Wire shape returned by the API and consumed by the frontend (camelCase).
  * Mirrors the `attendance` table but is intentionally decoupled from its
@@ -14,6 +17,7 @@ export interface AttendanceRecord {
   workedMinutes: number | null; // Σ closed sessions − breaks
   breakMinutes: number;
   status: AttendanceStatus;
+  leaveKind: LeaveKind | null;
   leaveReason: string | null;
   autoClosed: boolean;
   needsReview: boolean;
@@ -73,6 +77,7 @@ export interface AttendanceRow {
   worked_minutes: number | null;
   break_minutes: number;
   status: AttendanceStatus;
+  leave_kind: LeaveKind | null;
   leave_reason: string | null;
   auto_closed: boolean;
   needs_review: boolean;

@@ -104,10 +104,13 @@ export const regularizeSchema = z.object({
 });
 export type RegularizeInput = z.infer<typeof regularizeSchema>;
 
+export const leaveKindSchema = z.enum(["full", "half"]);
+
 export const markLeaveSchema = z.object({
   date: dateStringSchema,
   timezone: timezoneSchema,
   reason: reasonSchema,
+  kind: leaveKindSchema.default("full"),
 });
 export type MarkLeaveInput = z.infer<typeof markLeaveSchema>;
 

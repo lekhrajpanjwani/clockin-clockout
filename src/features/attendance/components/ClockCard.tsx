@@ -19,6 +19,7 @@ import { LeaveDialog } from "../leave/LeaveDialog";
 import { CancelLeaveButton } from "../leave/CancelLeaveButton";
 import { formatClock, formatMinutesAsHours, localTimeString } from "../../../lib/shared/time/attendance";
 import { cn } from "../../../utils/cn";
+import type { LeaveKind } from "../../../lib/shared/types/attendance";
 
 /** What the card shows. `clocked_out` = at least one session today, none open —
  * the user can start another session. */
@@ -76,7 +77,26 @@ export function ClockCard() {
 
   const record = data?.record ?? null;
   const sessions = data?.sessions ?? [];
-  const state: ClockState = !record ? "idle" : record.status === "completed" ? "clocked_out" : record.status;
+  // A half-day leave day without work yet is still a day you can clock in on.
+  const state: ClockState = !record
+    ? "idle"
+    : record.status === "leave"
+      ? record.leaveKind === "half"
+        ? "idle"
+        : "leave"
+      : record.status === "completed"
+        ? "clocked_out"
+        : record.status;
+  const halfDay = record?.leaveKind === "half";
+  // Leave can be added when there's none yet: a full or half day before any
+  // work, only a half day once you've clocked in today.
+  const leaveKinds: LeaveKind[] | null = record?.leaveKind
+    ? null
+    : !record
+      ? ["full", "half"]
+      : state === "clocked_out"
+        ? ["half"]
+        : null;
 
   const live = liveDayTotals(sessions, now);
   const busy = clockIn.isPending || clockOut.isPending || breakStart.isPending || breakEnd.isPending;
@@ -89,7 +109,11 @@ export function ClockCard() {
   const openBreak = openSession?.breaks.find((b) => b.breakEnd === null);
 
   const dial = {
-    idle: { label: "Ready", timer: formatClock(0), caption: "Clock in to start the day" },
+    idle: {
+      label: "Ready",
+      timer: formatClock(0),
+      caption: halfDay ? "Clock in for your working half" : "Clock in to start the day",
+    },
     working: {
       label: sessions.length > 1 ? `Session ${sessions.length} · live` : "Current session",
       timer: formatClock(live.currentSessionSeconds),
@@ -109,7 +133,7 @@ export function ClockCard() {
   }[state];
 
   const note = {
-    idle: "Nothing logged yet today",
+    idle: halfDay ? "" : "Nothing logged yet today",
     working: "",
     on_break: "",
     clocked_out: `at ${fmt(record?.clockOut)} · you can start another session`,
@@ -180,6 +204,26 @@ export function ClockCard() {
             </div>
           ) : (
             <>
+              {halfDay && record && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-primary-soft px-3 py-2">
+                  <Umbrella className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />
+                  <span className="text-sm">
+                    <span className="font-semibold text-primary-ink">Half-day leave today</span>
+                    {record.leaveReason && (
+                      <span className="text-muted-foreground"> · {record.leaveReason}</span>
+                    )}
+                  </span>
+                  <CancelLeaveButton
+                    date={record.workDate}
+                    keepsWork={record.status !== "leave"}
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    compact
+                    disabled={!online}
+                  />
+                </div>
+              )}
               <div className="flex flex-col gap-1">
                 <span className="text-[13px] text-muted-foreground">Worked today</span>
                 <span className="text-[32px] font-semibold tabular-nums leading-tight tracking-[-0.03em]">
@@ -198,10 +242,10 @@ export function ClockCard() {
                         : "Clock in"}
                   </Button>
                 )}
-                {state === "idle" && (
+                {leaveKinds && (
                   <Button size="lg" variant="outline" onClick={() => setLeaveOpen(true)} disabled={disabled}>
                     <Umbrella />
-                    Mark leave
+                    {leaveKinds.length === 1 ? "Mark half day" : "Mark leave"}
                   </Button>
                 )}
                 {state === "working" && (
@@ -241,7 +285,7 @@ export function ClockCard() {
         <Stat label="Breaks today" value={formatMinutesAsHours(Math.round(live.breakSeconds / 60))} />
       </div>
 
-      <LeaveDialog open={leaveOpen} onOpenChange={setLeaveOpen} />
+      {leaveKinds && <LeaveDialog open={leaveOpen} onOpenChange={setLeaveOpen} kinds={leaveKinds} />}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

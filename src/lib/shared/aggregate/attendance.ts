@@ -4,6 +4,20 @@ import { enumerateDates, isoWeekday, isWeekdayIso, minIsoDate, weekBoundsFor } f
 /** Groups records by ISO (Monday-start) week and sums worked minutes per week.
  * Weeks are returned in chronological order. Pure function — no I/O — shared
  * by /attendance/month and unit-tested directly in Phase 7. */
+/** Leave taken, in days: a full day counts 1, a half day 0.5. */
+export function leaveDayValue(r: Pick<AttendanceRecord, "leaveKind">): number {
+  return r.leaveKind === "full" ? 1 : r.leaveKind === "half" ? 0.5 : 0;
+}
+
+export function sumLeaveDays(records: Pick<AttendanceRecord, "leaveKind">[]): number {
+  return records.reduce((sum, r) => sum + leaveDayValue(r), 0);
+}
+
+/** "1 day", "1.5 days", "0.5 day". */
+export function formatLeaveDays(days: number): string {
+  return `${days} day${days > 1 || days === 0 ? "s" : ""}`;
+}
+
 export function groupByWeek(records: AttendanceRecord[]): WeeklyTotal[] {
   const totals = new Map<string, WeeklyTotal>();
 
@@ -60,7 +74,7 @@ export function computeReport(
   // Leave days are neither worked nor missed.
   const completedDates = new Set([
     ...completed.map((r) => r.workDate),
-    ...records.filter((r) => r.status === "leave").map((r) => r.workDate),
+    ...records.filter((r) => r.leaveKind != null).map((r) => r.workDate),
   ]);
   const missedRangeEnd = todayIso ? minIsoDate(periodEnd, todayIso) : periodEnd;
   const missedDays = enumerateDates(periodStart, missedRangeEnd)
@@ -78,7 +92,7 @@ export function computeReport(
     longestDay,
     shortestDay,
     missedDays,
-    leaveDays: records.filter((r) => r.status === "leave").length,
+    leaveDays: sumLeaveDays(records),
     breakMinutes: completed.reduce((sum, r) => sum + (r.breakMinutes ?? 0), 0),
     autoClosedDays: records.filter((r) => r.autoClosed).length,
   };

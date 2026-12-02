@@ -30,6 +30,7 @@ const STATUS_BY_CODE: Record<string, number> = {
   OUTSIDE_CORRECTION_WINDOW: 400,
   LEAVE_DATE_IN_PAST: 400,
   LEAVE_DATE_TOO_FAR: 400,
+  INVALID_LEAVE_KIND: 400,
 };
 
 interface PostgrestLikeError {
