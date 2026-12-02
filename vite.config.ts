@@ -1,17 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tsconfigPaths from "vite-tsconfig-paths";
 import { VitePWA } from "vite-plugin-pwa";
-import { netlifyFunctionsDev } from "./netlify/dev/viteApiPlugin";
+import { netlifyFunctionsDev } from "./netlify/dev/viteApiPlugin.ts";
 
 export default defineConfig({
   define: {
     // Release tag for error reports: Netlify sets COMMIT_REF during builds.
     "import.meta.env.VITE_APP_RELEASE": JSON.stringify(process.env.COMMIT_REF?.slice(0, 12) ?? ""),
   },
+  // "@/…" and "@shared/…" from tsconfig.json — built into Vite 8 (was vite-tsconfig-paths).
+  resolve: { tsconfigPaths: true },
   plugins: [
     react(),
-    tsconfigPaths(),
     // Serves /api/* from netlify/functions in-process during `npm run dev`.
     // Set API_PROXY=1 to forward to `npm run dev:api` (:9999) instead.
     ...(process.env.API_PROXY ? [] : [netlifyFunctionsDev()]),
@@ -93,17 +93,23 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Long-lived vendor chunks: app deploys don't bust the cache for
         // React/Supabase, which change far less often than app code.
-        manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"],
-          supabase: ["@supabase/supabase-js"],
-          query: ["@tanstack/react-query", "zustand"],
-          // Only downloaded when VITE_SENTRY_DSN is set (src/lib/monitoring.ts),
-          // after first paint, and kept out of the PWA precache below.
-          sentry: ["@sentry/browser"],
+        // (Vite 8 / Rolldown: `codeSplitting` groups replace Rollup's `manualChunks`.)
+        codeSplitting: {
+          groups: [
+            {
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|@remix-run[\\/]router|scheduler)[\\/]/,
+            },
+            { name: "supabase", test: /node_modules[\\/]@supabase[\\/]/ },
+            { name: "query", test: /node_modules[\\/](@tanstack|zustand)[\\/]/ },
+            // Only downloaded when VITE_SENTRY_DSN is set (src/lib/monitoring.ts),
+            // after first paint, and kept out of the PWA precache above.
+            { name: "sentry", test: /node_modules[\\/]@sentry(-internal)?[\\/]/ },
+          ],
         },
       },
     },
