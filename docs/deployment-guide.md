@@ -19,7 +19,14 @@
 
 ## 3. Local development
 
-Requires **Node 22.13+** (Node 22 or 24 LTS recommended; newer releases are supported via the shim below).
+Requires **Node 22.13+** (Node 22 or 24 LTS recommended; newer releases are supported via the shim below) and **npm 11**.
+
+> **Why npm 11:** npm 10 (bundled with Node 22) and npm 11 write slightly different
+> `package-lock.json` files, and `npm ci` on one rejects the other's. Everything now
+> uses the version in `package.json` → `"packageManager"`: CI installs it before
+> `npm ci`, Netlify reads `NPM_VERSION` in `netlify.toml`, and Dependabot uses npm 11.
+> Locally, run `npm install -g npm@11` if `npm -v` shows 10. Dependency install
+> scripts are allow-listed in `package.json` → `"allowScripts"` (npm 11.21+ asks).
 
 > `tools/buffer-equal-constant-time/` is a tiny local replacement for an old
 > netlify-cli sub-dependency that crashes on Node 25+ (it uses the removed

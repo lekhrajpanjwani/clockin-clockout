@@ -7,6 +7,9 @@
 # Netlify reads this, not "engines").
 [build.environment]
   NODE_VERSION = "22"
+  # Same npm as package.json "packageManager", CI and Dependabot: npm 10 and 11
+  # write different package-lock.json files, and `npm ci` rejects the other one's.
+  NPM_VERSION = "11.21.3"
 
 [functions]
   node_bundler = "esbuild"
