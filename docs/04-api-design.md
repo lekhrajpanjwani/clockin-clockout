@@ -302,3 +302,13 @@ Clock In/Out are rendered in the record's own `timezone`, matching the "display 
 | `GET`  | `/attendance/month`  | Monthly table + weekly/monthly totals |
 | `GET`  | `/attendance/report` | Monthly/yearly summary stats          |
 | `GET`  | `/attendance/export` | CSV download                          |
+
+## Salary (migration 0005)
+
+Rules and examples: [07-salary-plan.md](07-salary-plan.md). Amounts are rupees (up to 2 decimals); months are `YYYY-MM-01`. All endpoints need the bearer token; writes are rate limited (30/min per user).
+
+- `GET /salary?year=2026&timezone=Asia/Kolkata` → `{ year, months[12], revisions[], totals, projected, current }`. Each month: `monthlySalary`, `days`, `leaveDays`, `leaveSource` (`"attendance" | "override" | null`), `attendanceLeaveDays`, `paidDays`, `salary` (= round(monthlySalary ÷ days × paidDays)), `deduction`, `bonuses[]`, `bonusTotal`, `totalPay`, `expected` (after the current month). `totals` covers months up to now; `projected` the whole year; `current` is the salary in force with the % change from the previous entry.
+- `POST /salary/revisions` `{ effectiveMonth, monthlyAmount, note? }` → `201`; `PUT` / `DELETE /salary/revisions/:id`. One entry per month (`409 SALARY_MONTH_TAKEN`).
+- `POST /salary/bonuses` `{ month, amount, note }` → `201`; `PUT` / `DELETE /salary/bonuses/:id`.
+- `PUT /salary/leave/:month` `{ leaveDays, note? }` sets the month's unpaid leave (0 … days in month, steps of 0.5), replacing the attendance count; `DELETE /salary/leave/:month` goes back to attendance.
+- Errors: `400 VALIDATION_ERROR | INVALID_MONTH | INVALID_AMOUNT | INVALID_LEAVE_DAYS | NOTE_REQUIRED | NOTE_TOO_LONG`, `404 NOT_FOUND`, `409 SALARY_MONTH_TAKEN`.

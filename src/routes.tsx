@@ -42,6 +42,10 @@ export const router = createBrowserRouter([
             path: ROUTES.reports,
             lazy: () => import("./pages/ReportsPage").then((m) => ({ Component: m.ReportsPage })),
           },
+          {
+            path: ROUTES.salary,
+            lazy: () => import("./pages/SalaryPage").then((m) => ({ Component: m.SalaryPage })),
+          },
         ],
       },
     ],

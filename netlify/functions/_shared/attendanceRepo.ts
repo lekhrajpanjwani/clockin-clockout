@@ -52,7 +52,7 @@ export async function findByWorkDate(
 // rows, recomputes the day totals and writes the audit entry atomically.
 // Business-rule failures surface as DbError; map them with dbErrorResponse().
 // ---------------------------------------------------------------------------
-async function rpc<T>(client: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
+export async function rpc<T>(client: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await client.rpc(fn, args);
   if (error) throw new DbError(error);
   return data as T;

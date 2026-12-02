@@ -120,4 +120,10 @@ See [06-option2-plan.md](06-option2-plan.md) for the full design. In short:
 - `attendance_leave_consistency`: `leave_kind` and `leave_reason` are set together; only a `'half'` day may also have work (status other than `leave`). `attendance_status_consistency` no longer forbids a reason on work days.
 - `att_mark_leave(..., p_kind default 'full')` — `'half'` can be added up to 30 days back and to a day with work. `att_clock_in` / `att_regularize` block only full leave days; `att_recalc_day` turns a half day without sessions back into `status = 'leave'`; `att_cancel_leave` keeps the work on a worked half day.
 
+## 9. Migration 0005 — salary
+
+- `salary_revisions` (`effective_month`, `monthly_amount numeric(12,2)`, `note`; one per user per month), `salary_bonuses` (`month`, `amount`, `note` required), `salary_leave_overrides` (`month`, `leave_days numeric(4,1)` 0 … days in month in steps of 0.5; primary key `(user_id, month)`). Months are stored as the 1st of the month (`CHECK`).
+- RLS: users read their own rows; insert/update/delete revoked from browser roles. Writes go through `sal_add/update/delete_revision`, `sal_add/update/delete_bonus`, `sal_set_leave_override`, `sal_clear_leave_override` — `service_role` only, errors via `att_raise`.
+- The monthly salary itself is not stored: the API calculates it (`src/lib/shared/salary/calc.ts`) from these tables plus `attendance.leave_kind`.
+
 Tests: `npm run test:db` applies every migration to an in-process Postgres (PGlite) with a stub of Supabase's `auth` schema and roles, then exercises the functions, constraints, RLS and grants (`tests/db/`).
