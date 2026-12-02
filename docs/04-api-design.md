@@ -41,6 +41,14 @@ Implemented as Netlify Functions v2, where each function declares its own route 
 - Clocking in on a leave day → `409 ON_LEAVE`; correcting it → `409 DAY_IS_LEAVE` (cancel first).
 - `GET /attendance/report` gained `leaveDays` (in the period, including planned) and `breakMinutes`; leave days are never counted as missed.
 
+### Half-day leave (migration 0004)
+
+- `POST /leave` takes an optional `"kind": "full" | "half"` (default `"full"`, as above). Every day record has `leaveKind: "full" | "half" | null` next to `leaveReason`.
+- **Half day:** allowed from 30 days back up to a year ahead, and also on a day that already has work (it is added to that day). Clocking in, breaks and corrections still work on it: with no sessions the day is `status: "leave"`; once you clock in it follows the normal `working` / `on_break` / `completed` flow and keeps `leaveKind: "half"`. Removing every session in a correction leaves it as a half-day leave day.
+- `DELETE /leave/:date` on a half day with work removes only the leave; the sessions stay.
+- Clock-in and corrections are only blocked on **full** leave days (`409 ON_LEAVE`, `409 DAY_IS_LEAVE`). New error: `400 INVALID_LEAVE_KIND`.
+- `leaveDays` in reports counts a half day as 0.5; days with any leave are never missed. `GET /attendance?status=leave` returns every day with leave on it, including worked half days. The CSV export has a `Leave` column (`Full day` / `Half day`).
+
 ### Phase 4 additions — corrections & change history
 
 Routes live under `/api/day/:date` (not `/attendance/:date` as first sketched, so they can't collide with `/attendance/today|month|report|export`).

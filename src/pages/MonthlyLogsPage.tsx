@@ -11,7 +11,7 @@ import { StatCard } from "../features/attendance/components/StatCard";
 import { useMonthly } from "../features/attendance/hooks/useMonthly";
 import { LeaveDialog } from "../features/attendance/leave/LeaveDialog";
 import { useLocalTimezone } from "../hooks/useLocalTimezone";
-import { buildMonthCalendar } from "../lib/shared/aggregate/attendance";
+import { buildMonthCalendar, sumLeaveDays } from "../lib/shared/aggregate/attendance";
 import {
   enumerateDates,
   firstDayOfMonth,
@@ -38,7 +38,7 @@ export function MonthlyLogsPage() {
   );
 
   const completedDays = data?.days.filter((d) => d.status === "completed").length ?? 0;
-  const leaveDays = data?.days.filter((d) => d.status === "leave").length ?? 0;
+  const leaveDays = sumLeaveDays(data?.days ?? []);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const avg = completedDays ? Math.round((data?.monthlyTotalMinutes ?? 0) / completedDays) : 0;
 

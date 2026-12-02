@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AttendanceRow, DaySnapshotRow } from "../../../src/lib/shared/types/attendance";
+import type { AttendanceRow, DaySnapshotRow, LeaveKind } from "../../../src/lib/shared/types/attendance";
 import { DbError } from "./dbErrors";
 import type { AttendanceQuery } from "../../../src/lib/shared/schemas/attendance";
 import { datePrefixToRange } from "../../../src/lib/shared/time/attendance";
@@ -104,12 +104,14 @@ export const rpcMarkLeave = (
   workDate: string,
   timezone: string,
   reason: string,
+  kind: LeaveKind,
 ) =>
   rpc<DaySnapshotRow>(client, "att_mark_leave", {
     p_user_id: userId,
     p_work_date: workDate,
     p_timezone: timezone,
     p_reason: reason,
+    p_kind: kind,
   });
 
 export const rpcCancelLeave = (
@@ -160,7 +162,9 @@ export async function listPaginated(
 ): Promise<PaginatedRows> {
   let builder = client.from(TABLE).select("*", { count: "exact" }).eq("user_id", userId);
 
-  if (query.status) builder = builder.eq("status", query.status);
+  // "Leave" means any day with leave on it, including half days that also have work.
+  if (query.status === "leave") builder = builder.not("leave_kind", "is", null);
+  else if (query.status) builder = builder.eq("status", query.status);
   if (query.needsReview !== undefined) builder = builder.eq("needs_review", query.needsReview);
   if (query.dateFrom) builder = builder.gte("work_date", query.dateFrom);
   if (query.dateTo) builder = builder.lte("work_date", query.dateTo);

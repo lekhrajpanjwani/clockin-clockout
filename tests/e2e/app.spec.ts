@@ -171,7 +171,7 @@ test("plan a future leave day and find it in History and Reports", async ({ page
   await mockApi(page);
   await page.goto("/monthly-logs");
 
-  await page.getByRole("button", { name: "Mark leave" }).click();
+  await page.getByRole("button", { name: "Mark leave", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Date").fill(tomorrow);
   await dialog.getByLabel("Reason").fill("Doctor's appointment");
@@ -181,4 +181,48 @@ test("plan a future leave day and find it in History and Reports", async ({ page
   await page.goto("/history?status=leave");
   await expect(page.getByText("Doctor's appointment")).toBeVisible();
   await expect(page.getByRole("button", { name: `Cancel leave on ${tomorrow}` })).toBeVisible();
+});
+
+test("half-day leave: mark it, still clock in, and see it counted as half a day", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Mark leave" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Half day").check();
+  await dialog.getByLabel("Reason").fill("Doctor visit");
+  await dialog.getByRole("button", { name: "Mark half day" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Still a working day: the banner shows, and clocking in works.
+  await expect(page.getByText("Half-day leave today")).toBeVisible();
+  await page.getByRole("button", { name: "Clock In" }).click();
+  await expect(page.getByText("Working", { exact: true })).toBeVisible();
+  await expect(page.getByText("Half-day leave today")).toBeVisible();
+  await expect(page.getByLabel("This month").getByText("0.5 day")).toBeVisible();
+
+  await page.goto("/history?status=leave");
+  await expect(page.getByText("Doctor visit")).toBeVisible();
+  await expect(page.getByText("Half-day leave", { exact: true })).toBeVisible();
+});
+
+test("add a half day to a day that already has work, then cancel it and keep the hours", async ({ page }) => {
+  const day = addDaysIso(today(), -1);
+  await mockApi(page, [completed(day, 240)]);
+  await page.goto("/history");
+
+  await page.getByRole("button", { name: `Mark half-day leave on ${day}` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Mark half-day leave" })).toBeVisible();
+  await dialog.getByLabel("Reason").fill("Left after lunch");
+  await dialog.getByRole("button", { name: "Mark half day" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Half-day leave", { exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "4h 00m" })).toBeVisible();
+
+  await page.getByRole("button", { name: `Cancel leave on ${day}` }).click();
+  await expect(page.getByRole("dialog").getByText("the hours you worked stay")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel leave" }).click();
+  await expect(page.getByText("Half-day leave", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "4h 00m" })).toBeVisible();
 });

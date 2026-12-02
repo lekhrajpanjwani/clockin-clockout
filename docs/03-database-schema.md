@@ -114,4 +114,10 @@ See [06-option2-plan.md](06-option2-plan.md) for the full design. In short:
 - All writes go through `att_*` functions executable **only by `service_role`**; browser roles keep read-only, RLS-scoped access. `check_rate_limit` is locked down the same way.
 - Existing rows are backfilled into one session each; totals don't change.
 
+## 8. Migration 0004 — half-day leave
+
+- New column `attendance.leave_kind` (`null` | `'full'` | `'half'`); existing leave days become `'full'`.
+- `attendance_leave_consistency`: `leave_kind` and `leave_reason` are set together; only a `'half'` day may also have work (status other than `leave`). `attendance_status_consistency` no longer forbids a reason on work days.
+- `att_mark_leave(..., p_kind default 'full')` — `'half'` can be added up to 30 days back and to a day with work. `att_clock_in` / `att_regularize` block only full leave days; `att_recalc_day` turns a half day without sessions back into `status = 'leave'`; `att_cancel_leave` keeps the work on a worked half day.
+
 Tests: `npm run test:db` applies every migration to an in-process Postgres (PGlite) with a stub of Supabase's `auth` schema and roles, then exercises the functions, constraints, RLS and grants (`tests/db/`).

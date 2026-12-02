@@ -3,6 +3,7 @@ import { Card } from "../../../components/ui/card";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useAttendanceList } from "../hooks/useAttendanceList";
 import { StatusBadge, type BadgeStatus } from "./StatusBadge";
+import { dayBadge } from "./dayBadge";
 import { formatMinutesAsHours, localTimeString, parseIsoDate } from "../../../lib/shared/time/attendance";
 import type { AttendanceRecord } from "../../../lib/shared/types/attendance";
 import { ROUTES } from "../../../constants/routes";
@@ -12,7 +13,9 @@ const PARAMS = { page: 1, pageSize: 6, sortBy: "workDate", sortDir: "desc" } as 
 
 function badgeFor(r: AttendanceRecord): BadgeStatus {
   if (r.needsReview) return "review";
-  return r.status;
+  // A worked half day reads "Half-day leave" here; its hours are shown beside it.
+  if (r.leaveKind === "half") return "half_leave";
+  return dayBadge(r);
 }
 
 /** The last few days before today, bars compared with each other. */

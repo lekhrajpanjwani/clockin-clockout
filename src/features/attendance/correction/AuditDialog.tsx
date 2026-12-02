@@ -29,7 +29,8 @@ const ACTOR_LABEL: Record<AuditEntry["actor"], string> = {
 
 function summarize(d: AttendanceDayDetail | null): string {
   if (!d) return "no record";
-  if (d.day.status === "leave") return `leave${d.day.leaveReason ? ` (${d.day.leaveReason})` : ""}`;
+  const leave = `${d.day.leaveKind === "half" ? "half-day leave" : "leave"}${d.day.leaveReason ? ` (${d.day.leaveReason})` : ""}`;
+  if (d.day.status === "leave") return leave;
   const tz = d.day.timezone;
   const spans = d.sessions
     .map(
@@ -37,7 +38,8 @@ function summarize(d: AttendanceDayDetail | null): string {
         `${localTimeString(new Date(s.clockIn), tz)}–${s.clockOut ? localTimeString(new Date(s.clockOut), tz) : "open"}`,
     )
     .join(", ");
-  return `${spans || "no sessions"} · ${formatMinutesAsHours(d.day.workedMinutes ?? 0)} worked`;
+  const worked = `${spans || "no sessions"} · ${formatMinutesAsHours(d.day.workedMinutes ?? 0)} worked`;
+  return d.day.leaveKind === "half" ? `${worked} · ${leave}` : worked;
 }
 
 /** Every recorded change to a day — who/what changed it, when, why, and before → after. */

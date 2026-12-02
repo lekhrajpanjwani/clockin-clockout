@@ -8,6 +8,7 @@ import {
   weekBoundsFor,
 } from "../../../lib/shared/time/attendance";
 import { StatusBadge } from "./StatusBadge";
+import { dayBadge, hasHalfDayTag } from "./dayBadge";
 import { ReviewBadge } from "./ReviewBadge";
 import { DayActions } from "../correction/DayActions";
 import { cn } from "../../../utils/cn";
@@ -22,7 +23,7 @@ interface MonthlyTableProps {
 }
 
 function dayStatus(day: CalendarDay, todayIso: string) {
-  if (day.record) return day.record.status;
+  if (day.record) return dayBadge(day.record);
   if (day.weekday >= 6) return "weekend" as const;
   if (day.date >= todayIso) return "upcoming" as const;
   return "missed" as const;
@@ -101,6 +102,7 @@ export function MonthlyTable({ days, weeklyTotals, monthlyTotalMinutes, todayIso
                   <td className="px-4 py-2.5">
                     <span className="inline-flex flex-wrap items-center gap-1.5">
                       <StatusBadge status={status} />
+                      {r && hasHalfDayTag(r) && <StatusBadge status="half_leave" />}
                       {r?.needsReview && <ReviewBadge />}
                       {r?.leaveReason && (
                         <span

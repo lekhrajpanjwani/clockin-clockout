@@ -21,6 +21,7 @@ describe("buildAttendanceCsv", () => {
         workedMinutes: 480,
         breakMinutes: 30,
         status: "completed",
+        leaveKind: null,
         leaveReason: null,
         autoClosed: true,
         needsReview: true,
@@ -34,6 +35,7 @@ describe("buildAttendanceCsv", () => {
         workedMinutes: null,
         breakMinutes: 0,
         status: "working",
+        leaveKind: null,
         leaveReason: null,
         autoClosed: false,
         needsReview: false,
@@ -47,16 +49,17 @@ describe("buildAttendanceCsv", () => {
         workedMinutes: 0,
         breakMinutes: 0,
         status: "leave",
+        leaveKind: "full",
         leaveReason: '=HYPERLINK("x"), trip',
         autoClosed: false,
         needsReview: false,
       },
     ]);
     expect(csv.split("\r\n")).toEqual([
-      "Date,Status,First Clock In,Last Clock Out,Worked Hours,Break Hours,Timezone,Leave Reason,Auto-closed,Needs Review",
-      "2026-07-26,Completed,09:00 AM,05:30 PM,8,0.5,Asia/Kolkata,,Yes,Yes",
-      "2026-07-27,Working,09:00 AM,,,0,Asia/Kolkata,,No,No",
-      `2026-07-28,Leave,,,,,Asia/Kolkata,"'=HYPERLINK(""x""), trip",No,No`,
+      "Date,Status,First Clock In,Last Clock Out,Worked Hours,Break Hours,Timezone,Leave,Leave Reason,Auto-closed,Needs Review",
+      "2026-07-26,Completed,09:00 AM,05:30 PM,8,0.5,Asia/Kolkata,,,Yes,Yes",
+      "2026-07-27,Working,09:00 AM,,,0,Asia/Kolkata,,,No,No",
+      `2026-07-28,Leave,,,,,Asia/Kolkata,Full day,"'=HYPERLINK(""x""), trip",No,No`,
     ]);
   });
 });
@@ -105,6 +108,13 @@ describe("schemas", () => {
     ).toBe(false);
   });
 
+  it("leave kind defaults to a full day and accepts a half day", () => {
+    const base = { date: "2026-07-26", timezone: "UTC", reason: "Trip" };
+    expect(markLeaveSchema.parse(base).kind).toBe("full");
+    expect(markLeaveSchema.parse({ ...base, kind: "half" }).kind).toBe("half");
+    expect(markLeaveSchema.safeParse({ ...base, kind: "quarter" }).success).toBe(false);
+  });
+
   it("leave needs a date and a reason", () => {
     expect(markLeaveSchema.safeParse({ date: "2026-07-26", timezone: "UTC", reason: "Trip" }).success).toBe(
       true,
@@ -135,6 +145,7 @@ describe("toAttendanceRecord", () => {
         worked_minutes: null,
         break_minutes: 0,
         status: "working",
+        leave_kind: null,
         leave_reason: null,
         auto_closed: false,
         needs_review: false,
@@ -148,6 +159,7 @@ describe("toAttendanceRecord", () => {
       workedMinutes: null,
       breakMinutes: 0,
       status: "working",
+      leaveKind: null,
       leaveReason: null,
       autoClosed: false,
       needsReview: false,
@@ -167,6 +179,7 @@ describe("fromDaySnapshot", () => {
         worked_minutes: 480,
         break_minutes: 30,
         status: "completed",
+        leave_kind: null,
         leave_reason: null,
         auto_closed: false,
         needs_review: false,

@@ -9,8 +9,8 @@ export function useMarkLeave() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: MarkLeaveInput) => markLeave(input),
-    onSuccess: () => {
-      toast.success("Leave marked.");
+    onSuccess: (_data, { kind }) => {
+      toast.success(kind === "half" ? "Half-day leave marked." : "Leave marked.");
       queryClient.invalidateQueries({ queryKey: ["attendance"] });
     },
   });

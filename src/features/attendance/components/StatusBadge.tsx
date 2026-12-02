@@ -1,7 +1,15 @@
 import { cn } from "../../../utils/cn";
 
 export type BadgeStatus =
-  "working" | "on_break" | "completed" | "leave" | "missed" | "weekend" | "upcoming" | "review";
+  | "working"
+  | "on_break"
+  | "completed"
+  | "leave"
+  | "missed"
+  | "weekend"
+  | "upcoming"
+  | "review"
+  | "half_leave";
 
 /** Quiet status label: a coloured dot + text, so the numbers stay the focus. */
 const STYLES: Record<BadgeStatus, { label: string; dot: string; text: string }> = {
@@ -12,6 +20,7 @@ const STYLES: Record<BadgeStatus, { label: string; dot: string; text: string }> 
   missed: { label: "Missed", dot: "bg-status-bad", text: "text-status-bad" },
   weekend: { label: "Weekend", dot: "bg-muted-foreground/40", text: "text-muted-foreground" },
   upcoming: { label: "—", dot: "bg-transparent", text: "text-muted-foreground" },
+  half_leave: { label: "Half-day leave", dot: "bg-primary", text: "text-primary-ink" },
   review: { label: "Needs review", dot: "bg-status-break-fill", text: "text-status-warn" },
 };
 

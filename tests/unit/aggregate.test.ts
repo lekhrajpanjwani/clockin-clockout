@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildMonthCalendar,
   computeReport,
+  formatLeaveDays,
+  sumLeaveDays,
   groupByWeek,
   minutesByDate,
   sumWorkedMinutes,
@@ -22,6 +24,7 @@ function rec(
     workedMinutes,
     breakMinutes: 0,
     status,
+    leaveKind: null,
     leaveReason: null,
     autoClosed: false,
     needsReview: false,
@@ -87,7 +90,13 @@ describe("computeReport", () => {
   it("does not count leave days as missed (or as worked)", () => {
     const withLeave = [
       ...records,
-      { ...rec("2026-07-07", null, "leave"), clockIn: null, workedMinutes: 0, leaveReason: "Trip" },
+      {
+        ...rec("2026-07-07", null, "leave"),
+        clockIn: null,
+        workedMinutes: 0,
+        leaveKind: "full" as const,
+        leaveReason: "Trip",
+      },
     ];
     const r = computeReport(withLeave, "2026-07-01", "2026-07-31", 2026, 7, "2026-07-08");
     expect(r.missedDays).toBe(1); // only Jul 6 (left open) — Jul 7 was leave
@@ -101,6 +110,34 @@ describe("computeReport", () => {
       7,
     );
     expect(flagged.autoClosedDays).toBe(1);
+  });
+
+  it("counts a half day as 0.5 leave days, keeps its hours, and never as missed", () => {
+    const halfWorked = { ...rec("2026-07-07", 240), leaveKind: "half" as const, leaveReason: "Doctor" };
+    const halfOnly = {
+      ...rec("2026-07-08", null, "leave"),
+      clockIn: null,
+      workedMinutes: 0,
+      leaveKind: "half" as const,
+      leaveReason: "Errand",
+    };
+    const full = {
+      ...rec("2026-07-09", null, "leave"),
+      clockIn: null,
+      workedMinutes: 0,
+      leaveKind: "full" as const,
+      leaveReason: "Trip",
+    };
+    const r = computeReport([halfWorked, halfOnly, full], "2026-07-07", "2026-07-09", 2026, 7, "2026-07-10");
+    expect(r.leaveDays).toBe(2);
+    expect(r.missedDays).toBe(0);
+    expect(r.workingDays).toBe(1);
+    expect(r.totalMinutes).toBe(240);
+    expect(sumLeaveDays([halfWorked])).toBe(0.5);
+    expect(formatLeaveDays(0.5)).toBe("0.5 day");
+    expect(formatLeaveDays(1)).toBe("1 day");
+    expect(formatLeaveDays(1.5)).toBe("1.5 days");
+    expect(formatLeaveDays(0)).toBe("0 days");
   });
 
   it("handles an empty period", () => {
